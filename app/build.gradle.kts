@@ -12,8 +12,8 @@ android {
         applicationId = "services.liberation.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         buildConfigField("String", "API_BASE_URL", "\"https://liberation.services/api/v1\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -79,6 +79,9 @@ dependencies {
 
     // Pure-Java ZXing for offline QR scanning + BOLT11 QR bitmap rendering
     implementation("com.google.zxing:core:3.5.3")
+
+    // AndroidX Credential Manager (Android 14+ native Passkey / WebAuthn providers, zero Google Play Services)
+    implementation("androidx.credentials:credentials:1.5.0")
 
     // Unit testing
     testImplementation("junit:junit:4.13.2")

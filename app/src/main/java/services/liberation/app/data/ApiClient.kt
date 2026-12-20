@@ -1,5 +1,6 @@
 package services.liberation.app.data
 
+import android.net.Uri
 import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -92,11 +93,67 @@ class ApiClient(
             .put("device_name", deviceLabel())
         val json = post("/auth/login/", payload)
         if (json.optBoolean("mfa_required", false)) {
+            val primaryType = json.optString("mfa_type", "totp")
+            val typesArr = json.optJSONArray("mfa_types")
+            val mfaTypes = if (typesArr != null && typesArr.length() > 0) {
+                List(typesArr.length()) { i -> typesArr.optString(i) }.filter { it.isNotBlank() }
+            } else {
+                listOf(primaryType)
+            }
             return LoginResult.MfaRequired(
-                mfaType = json.optString("mfa_type", "totp"),
+                mfaType = primaryType,
+                mfaTypes = mfaTypes,
                 mfaToken = json.getString("mfa_token"),
             )
         }
+        return LoginResult.Success(
+            token = json.getString("token"),
+            expiresAt = json.optString("expires_at", ""),
+            user = parseUser(json.getJSONObject("user")),
+        )
+    }
+
+    suspend fun beginPasskeyAuth(mfaToken: String? = null): PasskeyChallenge {
+        val payload = JSONObject()
+        if (!mfaToken.isNullOrBlank()) {
+            payload.put("mfa_token", mfaToken)
+        }
+        val json = post("/auth/passkey/begin/", payload)
+        return PasskeyChallenge(
+            challengeId = json.getString("challenge_id"),
+            publicKeyJson = json.getJSONObject("publicKey").toString(),
+        )
+    }
+
+    suspend fun completePasskeyAuth(challengeId: String, assertionJson: String): LoginResult.Success {
+        val payload = JSONObject()
+            .put("challenge_id", challengeId)
+            .put("credential", JSONObject(assertionJson))
+            .put("device_name", deviceLabel())
+        val json = post("/auth/passkey/complete/", payload)
+        return LoginResult.Success(
+            token = json.getString("token"),
+            expiresAt = json.optString("expires_at", ""),
+            user = parseUser(json.getJSONObject("user")),
+        )
+    }
+
+    fun buildBrowserAuthorizeUrl(codeChallenge: String, state: String): String {
+        return Uri.parse("${baseUrl.trimEnd('/')}/auth/browser/authorize/")
+            .buildUpon()
+            .appendQueryParameter("code_challenge", codeChallenge)
+            .appendQueryParameter("state", state)
+            .appendQueryParameter("device_name", deviceLabel())
+            .build()
+            .toString()
+    }
+
+    suspend fun exchangeBrowserAuthCode(code: String, codeVerifier: String): LoginResult.Success {
+        val payload = JSONObject()
+            .put("code", code)
+            .put("code_verifier", codeVerifier)
+            .put("device_name", deviceLabel())
+        val json = post("/auth/browser/exchange/", payload)
         return LoginResult.Success(
             token = json.getString("token"),
             expiresAt = json.optString("expires_at", ""),

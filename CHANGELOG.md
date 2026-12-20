@@ -2,6 +2,12 @@
 
 All notable changes to the Liberation.Services Android app are documented here.
 
+## [1.1.0] - 2026-12-20
+
+### Added
+- Native **Passkey (WebAuthn)** sign-in via AndroidX Credential Manager (`androidx.credentials`, zero Google Play Services — works on GrapheneOS with Bitwarden, KeePassDX, Proton Pass, 1Password, and Android 14+ passkey providers), supporting both 1-tap passwordless sign-in and Passkey 2FA.
+- **Sign in via Browser (PKCE)** fallback (`liberationservices://auth-callback`) for hardware FIDO2 security keys (YubiKey USB/NFC), browser-stored passkeys, and email sign-in codes, with encrypted Android Keystore PKCE state persistence.
+
 ## [1.0.0] - 2026-12-20
 
 ### Added

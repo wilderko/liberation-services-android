@@ -16,7 +16,7 @@ Official open-source Android client for **[Liberation.Services](https://liberati
   - Only two permissions: `INTERNET` and `CAMERA`.
   - HTTPS-only (`cleartextTrafficPermitted="false"`), `allowBackup="false"`.
   - API bearer token encrypted with AES-256-GCM inside **Android Keystore**.
-  - Full TOTP two-factor authentication (2FA) support.
+  - Full **Passkey (WebAuthn)** support (native Android 14+ Credential Manager with zero Google Play Services + PKCE browser fallback for hardware security keys) and TOTP two-factor authentication (2FA).
 
 ## Download
 

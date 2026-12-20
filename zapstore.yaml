@@ -13,7 +13,7 @@ description: |
   - Instant BOLT11 Lightning invoice QR, 1-tap Open in Lightning Wallet (lightning: URI), live 2-second status polling, and bank payment receipt
   - Activity & Receipts view for QR payments, service orders, Personal Paraguay mobile bills, and SET/DNIT tax payments
   - Services catalog for international banking, residencies, and Paraguay utilities
-  - Privacy-first & GrapheneOS ready: zero Google Play Services, zero trackers, zero ads, HTTPS-only, TOTP 2FA support, and Android Keystore AES-256-GCM encrypted token storage
+  - Privacy-first & GrapheneOS ready: zero Google Play Services, zero trackers, zero ads, HTTPS-only, native Passkey (WebAuthn) + TOTP 2FA support, and Android Keystore AES-256-GCM encrypted token storage
 icon: ./assets/icon.png
 license: MIT
 tags:

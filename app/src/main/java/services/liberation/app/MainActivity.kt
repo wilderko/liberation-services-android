@@ -1,5 +1,6 @@
 package services.liberation.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -31,6 +32,7 @@ import androidx.compose.ui.Modifier
 import kotlinx.coroutines.launch
 import services.liberation.app.data.ApiClient
 import services.liberation.app.data.AppConfig
+import services.liberation.app.data.BrowserAuthCallback
 import services.liberation.app.data.QrPaymentDto
 import services.liberation.app.data.TokenStore
 import services.liberation.app.data.UserProfile
@@ -45,17 +47,43 @@ import services.liberation.app.ui.theme.LiberationTheme
 import services.liberation.app.ui.theme.SurfaceDark
 
 class MainActivity : ComponentActivity() {
+    private val pendingAuthCallback = mutableStateOf<BrowserAuthCallback?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleAuthIntent(intent)
         val tokenStore = TokenStore(applicationContext)
         val api = ApiClient()
 
         setContent {
             LiberationTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = BgDark) {
-                    LiberationApp(api = api, tokenStore = tokenStore)
+                    LiberationApp(
+                        api = api,
+                        tokenStore = tokenStore,
+                        browserCallback = pendingAuthCallback.value,
+                        onBrowserCallbackConsumed = { pendingAuthCallback.value = null },
+                    )
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleAuthIntent(intent)
+    }
+
+    private fun handleAuthIntent(intent: Intent?) {
+        val uri = intent?.data ?: return
+        if (uri.scheme != "liberationservices" || uri.host != "auth-callback") return
+        val code = uri.getQueryParameter("code").orEmpty().trim()
+        val state = uri.getQueryParameter("state").orEmpty().trim()
+        // Clear intent data so activity recreation does not replay the one-time code.
+        intent.data = null
+        if (code.isNotBlank() && state.isNotBlank()) {
+            pendingAuthCallback.value = BrowserAuthCallback(code = code, state = state)
         }
     }
 }
@@ -64,9 +92,13 @@ class MainActivity : ComponentActivity() {
 private fun LiberationApp(
     api: ApiClient,
     tokenStore: TokenStore,
+    browserCallback: BrowserAuthCallback?,
+    onBrowserCallbackConsumed: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var bootstrapping by remember { mutableStateOf(true) }
+    var exchangingCallback by remember { mutableStateOf(false) }
+    var callbackError by remember { mutableStateOf<String?>(null) }
     var token by remember { mutableStateOf<String?>(null) }
     var user by remember { mutableStateOf<UserProfile?>(null) }
     var appConfig by remember { mutableStateOf<AppConfig?>(null) }
@@ -79,6 +111,7 @@ private fun LiberationApp(
         token = null
         user = null
         selectedQrPayment = null
+        callbackError = null
         if (!currentToken.isNullOrBlank()) {
             scope.launch { api.logout(currentToken) }
         }
@@ -102,6 +135,29 @@ private fun LiberationApp(
         bootstrapping = false
     }
 
+    LaunchedEffect(browserCallback) {
+        val cb = browserCallback ?: return@LaunchedEffect
+        onBrowserCallbackConsumed()
+        callbackError = null
+        val pending = tokenStore.consumePendingPkce()
+        if (pending == null || pending.state != cb.state) {
+            callbackError = "Browser sign-in session expired or did not match. Please try again."
+            return@LaunchedEffect
+        }
+        exchangingCallback = true
+        try {
+            val res = api.exchangeBrowserAuthCode(cb.code, pending.codeVerifier)
+            tokenStore.saveToken(res.token)
+            token = res.token
+            user = res.user
+            selectedTab = 0
+        } catch (exc: Exception) {
+            callbackError = exc.message ?: "Browser sign-in failed. Please try again."
+        } finally {
+            exchangingCallback = false
+        }
+    }
+
     if (bootstrapping) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = AccentOrange)
@@ -114,7 +170,11 @@ private fun LiberationApp(
     if (activeToken == null || activeUser == null) {
         LoginScreen(
             api = api,
+            tokenStore = tokenStore,
+            externalError = callbackError,
+            externalBusy = exchangingCallback,
             onSignedIn = { newToken, newUser ->
+                callbackError = null
                 tokenStore.saveToken(newToken)
                 token = newToken
                 user = newUser

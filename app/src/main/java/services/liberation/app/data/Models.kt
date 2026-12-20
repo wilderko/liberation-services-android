@@ -10,8 +10,22 @@ data class UserProfile(
 
 sealed class LoginResult {
     data class Success(val token: String, val expiresAt: String, val user: UserProfile) : LoginResult()
-    data class MfaRequired(val mfaType: String, val mfaToken: String) : LoginResult()
+    data class MfaRequired(
+        val mfaType: String,
+        val mfaTypes: List<String>,
+        val mfaToken: String,
+    ) : LoginResult()
 }
+
+data class PasskeyChallenge(
+    val challengeId: String,
+    val publicKeyJson: String,
+)
+
+data class BrowserAuthCallback(
+    val code: String,
+    val state: String,
+)
 
 data class QrPayConfig(
     val enabled: Boolean,
