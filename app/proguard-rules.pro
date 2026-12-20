@@ -1,0 +1,3 @@
+-keep class services.liberation.app.data.** { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**

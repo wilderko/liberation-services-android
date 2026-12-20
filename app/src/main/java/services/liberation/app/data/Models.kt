@@ -1,0 +1,147 @@
+package services.liberation.app.data
+
+data class UserProfile(
+    val id: Int,
+    val email: String,
+    val fullName: String,
+    val preferredLanguage: String,
+    val hasMfa: Boolean,
+)
+
+sealed class LoginResult {
+    data class Success(val token: String, val expiresAt: String, val user: UserProfile) : LoginResult()
+    data class MfaRequired(val mfaType: String, val mfaToken: String) : LoginResult()
+}
+
+data class QrPayConfig(
+    val enabled: Boolean,
+    val commissionPct: String,
+    val minPyg: Long,
+    val maxPyg: Long,
+    val dailyLimitPyg: Long,
+    val invoiceExpirySeconds: Int,
+)
+
+data class AppConfig(
+    val qrPay: QrPayConfig,
+    val billPayFeePct: String,
+    val setPayFeePct: String,
+)
+
+data class ParsedQr(
+    val rawPayload: String,
+    val qrType: String,
+    val merchantName: String,
+    val merchantCity: String,
+    val network: String,
+    val reference: String,
+    val isAmountFixed: Boolean,
+    val amountPyg: Long?,
+)
+
+data class QrQuote(
+    val pygAmount: Long,
+    val pygEurRate: String,
+    val eurBase: String,
+    val commissionPct: String,
+    val commissionEur: String,
+    val totalEur: String,
+    val btcEurRate: String,
+    val amountSats: Long,
+)
+
+data class QrParseResponse(
+    val qr: ParsedQr,
+    val quote: QrQuote?,
+    val quoteError: String,
+    val minPyg: Long,
+    val maxPyg: Long,
+)
+
+data class BankReceipt(
+    val operation: String,
+    val support: String,
+    val timestamp: String,
+)
+
+data class QrPaymentDto(
+    val id: Int,
+    val status: String,
+    val statusLabel: String,
+    val isTerminal: Boolean,
+    val qrType: String,
+    val merchantName: String,
+    val merchantCity: String,
+    val network: String,
+    val reference: String,
+    val amountFromQr: Boolean,
+    val pygAmount: Long,
+    val eurBase: String,
+    val commissionPct: String,
+    val commissionEur: String,
+    val totalEur: String,
+    val amountSats: Long,
+    val bolt11: String,
+    val paymentHash: String,
+    val invoiceExpiresAt: String?,
+    val paidAt: String?,
+    val bankReceipt: BankReceipt?,
+    val errorMessage: String,
+    val createdAt: String,
+)
+
+data class ServiceItem(
+    val id: Int,
+    val serviceType: String,
+    val name: String,
+    val description: String,
+    val priceEur: String,
+    val currency: String,
+    val webUrl: String,
+)
+
+data class UtilityItem(
+    val slug: String,
+    val name: String,
+    val description: String,
+    val feePct: String,
+    val nativeSupported: Boolean,
+    val webUrl: String,
+)
+
+data class CatalogResponse(
+    val services: List<ServiceItem>,
+    val utilities: List<UtilityItem>,
+)
+
+data class OrderItem(
+    val id: Int,
+    val serviceName: String,
+    val status: String,
+    val statusLabel: String,
+    val priceEur: String,
+    val createdAt: String,
+    val webUrl: String,
+)
+
+data class BillPaymentItem(
+    val id: Int,
+    val searchType: String,
+    val searchValue: String,
+    val pygAmount: Long?,
+    val totalEur: String?,
+    val status: String,
+    val statusLabel: String,
+    val createdAt: String,
+)
+
+data class SetPaymentItem(
+    val id: Int,
+    val ruc: String,
+    val obligationName: String,
+    val pygAmount: Long?,
+    val totalEur: String?,
+    val status: String,
+    val statusLabel: String,
+    val createdAt: String,
+)
