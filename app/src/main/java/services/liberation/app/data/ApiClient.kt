@@ -337,6 +337,21 @@ class ApiClient(
             } else {
                 null
             }
+            val qObj = p.optJSONObject("queue")
+            val queue = qObj?.let {
+                QrQueueInfo(
+                    state = it.optString("state", ""),
+                    position = if (it.isNull("position")) null else it.optInt("position"),
+                    aheadCount = it.optInt("ahead_count", 0),
+                    totalInQueue = it.optInt("total_in_queue", 0),
+                    etaSeconds = it.optInt("eta_seconds", 0),
+                    etaStartSeconds = it.optInt("eta_start_seconds", 0),
+                    etaDisplay = it.optString("eta_display", ""),
+                    elapsedSeconds = it.optInt("elapsed_seconds", 0),
+                    progressPct = it.optInt("progress_pct", 0),
+                    stageLabel = it.optString("stage_label", ""),
+                )
+            }
             return QrPaymentDto(
                 id = p.getInt("id"),
                 status = p.optString("status", ""),
@@ -360,6 +375,7 @@ class ApiClient(
                 paidAt = if (p.isNull("paid_at")) null else p.optString("paid_at"),
                 bankReceipt = receipt,
                 errorMessage = p.optString("error_message", ""),
+                queue = queue,
                 createdAt = p.optString("created_at", ""),
             )
         }

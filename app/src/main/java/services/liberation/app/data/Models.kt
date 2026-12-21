@@ -78,6 +78,19 @@ data class BankReceipt(
     val timestamp: String,
 )
 
+data class QrQueueInfo(
+    val state: String,
+    val position: Int?,
+    val aheadCount: Int,
+    val totalInQueue: Int,
+    val etaSeconds: Int,
+    val etaStartSeconds: Int,
+    val etaDisplay: String,
+    val elapsedSeconds: Int,
+    val progressPct: Int,
+    val stageLabel: String,
+)
+
 data class QrPaymentDto(
     val id: Int,
     val status: String,
@@ -101,6 +114,7 @@ data class QrPaymentDto(
     val paidAt: String?,
     val bankReceipt: BankReceipt?,
     val errorMessage: String,
+    val queue: QrQueueInfo? = null,
     val createdAt: String,
 )
 

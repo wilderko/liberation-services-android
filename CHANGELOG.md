@@ -2,6 +2,12 @@
 
 All notable changes to the Liberation.Services Android app are documented here.
 
+## [1.2.0] - 2026-12-21
+
+### Added
+- Live **sequential payment queue** status during Paraguayan QR settlement: displays your live queue position (e.g. `#2 • 1 ahead` or `Processing now`), animated progress bar, estimated time remaining (ETA), and settlement stage.
+- Pre-payment queue notice on the Lightning invoice screen whenever other client payments are currently ahead in the sequential queue.
+
 ## [1.1.0] - 2026-12-20
 
 ### Added

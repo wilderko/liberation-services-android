@@ -13,6 +13,7 @@ import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +45,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -539,17 +541,101 @@ private fun ActiveQrPaymentCard(
                     }
                     Spacer(Modifier.height(10.dp))
                     Text("Checking Lightning settlement every 2s…", color = TextSecondary, fontSize = 12.sp)
+                    val qInfo = payment.queue
+                    if (qInfo != null && qInfo.aheadCount > 0) {
+                        Spacer(Modifier.height(10.dp))
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = Color(0x22F1C40F)),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                "Sequential queue active: ${qInfo.aheadCount} payment(s) ahead (${qInfo.etaDisplay} est. after Lightning confirmation)",
+                                color = WarningYellow,
+                                fontSize = 12.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(10.dp).fillMaxWidth(),
+                            )
+                        }
+                    }
                 }
 
                 "lightning_confirmed", "paying_qr" -> {
-                    CircularProgressIndicator(color = AccentOrange, modifier = Modifier.size(48.dp))
+                    val qInfo = payment.queue
+                    val isQueuedBehind = qInfo != null && qInfo.state == "queued" && qInfo.aheadCount > 0
+                    val targetProgress = ((qInfo?.progressPct ?: if (payment.status == "paying_qr") 40 else 15) / 100f)
+                        .coerceIn(0.05f, 0.98f)
+                    val animatedProgress by animateFloatAsState(targetValue = targetProgress, label = "qr_progress")
+
+                    CircularProgressIndicator(color = AccentOrange, modifier = Modifier.size(44.dp))
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        if (isQueuedBehind) "Lightning Confirmed — In Queue" else "Lightning Confirmed!",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AccentOrange,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0x2EF27A4B))
+                            .padding(horizontal = 14.dp, vertical = 5.dp),
+                    ) {
+                        val badgeText = if (isQueuedBehind && qInfo != null) {
+                            "Queue position #${qInfo.position ?: (qInfo.aheadCount + 1)} • ${qInfo.aheadCount} ahead"
+                        } else {
+                            "Processing now"
+                        }
+                        Text(badgeText, color = AccentOrange, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
                     Spacer(Modifier.height(14.dp))
-                    Text("Lightning Confirmed!", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = AccentOrange)
+                    LinearProgressIndicator(
+                        progress = { animatedProgress },
+                        color = AccentOrange,
+                        trackColor = SurfaceVariantDark,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(10.dp)
+                            .clip(RoundedCornerShape(999.dp)),
+                    )
                     Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            "${qInfo?.progressPct ?: if (payment.status == "paying_qr") 40 else 15}%",
+                            color = TextSecondary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        val etaText = qInfo?.etaDisplay.orEmpty()
+                        if (etaText.isNotBlank()) {
+                            Text(
+                                "ETA: $etaText",
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                    if (!qInfo?.stageLabel.isNullOrBlank()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            qInfo!!.stageLabel,
+                            color = TextSecondary,
+                            fontSize = 13.sp,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
                     Text(
                         "Paying ${payment.merchantName} (${formatPyg(payment.pygAmount)})…",
                         color = TextSecondary,
                         textAlign = TextAlign.Center,
+                        fontSize = 13.sp,
                     )
                 }
 
