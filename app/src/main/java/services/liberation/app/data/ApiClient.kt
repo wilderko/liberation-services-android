@@ -75,6 +75,7 @@ class ApiClient(
         return AppConfig(
             qrPay = QrPayConfig(
                 enabled = q.optBoolean("enabled", true),
+                zcashEnabled = q.optBoolean("zcash_enabled", false),
                 commissionPct = q.optString("commission_pct", "3.90"),
                 minPyg = q.optLong("min_pyg", 1000L),
                 maxPyg = q.optLong("max_pyg", 5_000_000L),
@@ -213,6 +214,9 @@ class ApiClient(
                     totalEur = it.optString("total_eur", ""),
                     btcEurRate = it.optString("btc_eur_rate", ""),
                     amountSats = it.getLong("amount_sats"),
+                    zcashEnabled = it.optBoolean("zcash_enabled", false),
+                    zecEurRate = if (it.isNull("zec_eur_rate")) null else it.optString("zec_eur_rate", "").ifBlank { null },
+                    amountZec = if (it.isNull("amount_zec")) null else it.optString("amount_zec", "").ifBlank { null },
                 )
             },
             quoteError = json.optString("quote_error", ""),
@@ -221,8 +225,15 @@ class ApiClient(
         )
     }
 
-    suspend fun createQrPayment(token: String, qrPayload: String, amountPyg: Long? = null): QrPaymentDto {
-        val payload = JSONObject().put("qr_payload", qrPayload)
+    suspend fun createQrPayment(
+        token: String,
+        qrPayload: String,
+        amountPyg: Long? = null,
+        paymentMethod: String = "lightning",
+    ): QrPaymentDto {
+        val payload = JSONObject()
+            .put("qr_payload", qrPayload)
+            .put("payment_method", paymentMethod)
         if (amountPyg != null) payload.put("amount_pyg", amountPyg)
         val json = post("/qr-pay/create/", payload, token = token)
         return parseQrPayment(json.getJSONObject("payment"))
@@ -354,6 +365,8 @@ class ApiClient(
             }
             return QrPaymentDto(
                 id = p.getInt("id"),
+                paymentMethod = p.optString("payment_method", "lightning"),
+                paymentMethodLabel = p.optString("payment_method_label", "Bitcoin Lightning"),
                 status = p.optString("status", ""),
                 statusLabel = p.optString("status_label", ""),
                 isTerminal = p.optBoolean("is_terminal", false),
@@ -371,6 +384,13 @@ class ApiClient(
                 amountSats = p.optLong("amount_sats", 0L),
                 bolt11 = p.optString("bolt11", ""),
                 paymentHash = p.optString("payment_hash", ""),
+                amountZec = if (p.isNull("amount_zec")) null else p.optString("amount_zec", "").ifBlank { null },
+                zecEurRate = if (p.isNull("zec_eur_rate")) null else p.optString("zec_eur_rate", "").ifBlank { null },
+                btcpayInvoiceId = p.optString("btcpay_invoice_id", ""),
+                zcashAddress = p.optString("zcash_address", ""),
+                zcashPaymentUri = p.optString("zcash_payment_uri", ""),
+                zcashCheckoutUrl = p.optString("zcash_checkout_url", ""),
+                zcashTxSeen = p.optBoolean("zcash_tx_seen", false),
                 invoiceExpiresAt = if (p.isNull("invoice_expires_at")) null else p.optString("invoice_expires_at"),
                 paidAt = if (p.isNull("paid_at")) null else p.optString("paid_at"),
                 bankReceipt = receipt,

@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -84,6 +85,7 @@ import services.liberation.app.ui.theme.SurfaceDark
 import services.liberation.app.ui.theme.SurfaceVariantDark
 import services.liberation.app.ui.theme.TextSecondary
 import services.liberation.app.ui.theme.WarningYellow
+import services.liberation.app.ui.theme.ZcashGold
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -233,7 +235,7 @@ fun QrPayScreen(
         Spacer(Modifier.height(4.dp))
         val feePct = appConfig?.qrPay?.commissionPct ?: "3.90"
         Text(
-            "Bancard / Infonet / SIPAP / Bepsa • Bitcoin Lightning • $feePct% fee",
+            "Bancard / Infonet / SIPAP / Bepsa • Lightning & Zcash • $feePct% fee",
             color = AccentOrange,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
@@ -399,13 +401,34 @@ fun QrPayScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text("Total (Lightning)", fontWeight = FontWeight.Bold, color = AccentOrange, fontSize = 16.sp)
+                            Text("Lightning", fontWeight = FontWeight.Bold, color = AccentOrange, fontSize = 15.sp)
                             Text(
                                 "${formatSats(quote.amountSats)} (${quote.totalEur} EUR)",
                                 fontWeight = FontWeight.Bold,
                                 color = AccentOrange,
-                                fontSize = 16.sp,
+                                fontSize = 15.sp,
                             )
+                        }
+                        val showZcash = quote.zcashEnabled || (appConfig?.qrPay?.zcashEnabled == true)
+                        if (showZcash) {
+                            Spacer(Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text("Zcash (ZEC)", fontWeight = FontWeight.Bold, color = ZcashGold, fontSize = 15.sp)
+                                val zecText = if (!quote.amountZec.isNullOrBlank()) {
+                                    "~${quote.amountZec} ZEC (${quote.totalEur} EUR)"
+                                } else {
+                                    "${quote.totalEur} EUR"
+                                }
+                                Text(
+                                    zecText,
+                                    fontWeight = FontWeight.Bold,
+                                    color = ZcashGold,
+                                    fontSize = 15.sp,
+                                )
+                            }
                         }
                         Spacer(Modifier.height(16.dp))
                         Button(
@@ -415,7 +438,12 @@ fun QrPayScreen(
                                 scope.launch {
                                     try {
                                         val amountArg = if (parsed.qr.isAmountFixed) null else quote.pygAmount
-                                        activePayment = api.createQrPayment(token, parsed.qr.rawPayload, amountArg)
+                                        activePayment = api.createQrPayment(
+                                            token,
+                                            parsed.qr.rawPayload,
+                                            amountArg,
+                                            paymentMethod = "lightning",
+                                        )
                                     } catch (exc: Exception) {
                                         handleError(exc)
                                     } finally {
@@ -430,7 +458,50 @@ fun QrPayScreen(
                         ) {
                             Icon(Icons.Default.Bolt, contentDescription = null)
                             Spacer(Modifier.width(6.dp))
-                            Text("Pay with Bitcoin Lightning", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text("Pay with Bitcoin Lightning", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        }
+                        if (showZcash) {
+                            Spacer(Modifier.height(10.dp))
+                            Button(
+                                onClick = {
+                                    error = null
+                                    loading = true
+                                    scope.launch {
+                                        try {
+                                            val amountArg = if (parsed.qr.isAmountFixed) null else quote.pygAmount
+                                            activePayment = api.createQrPayment(
+                                                token,
+                                                parsed.qr.rawPayload,
+                                                amountArg,
+                                                paymentMethod = "zcash",
+                                            )
+                                        } catch (exc: Exception) {
+                                            handleError(exc)
+                                        } finally {
+                                            loading = false
+                                        }
+                                    }
+                                },
+                                enabled = !loading,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = ZcashGold,
+                                    contentColor = Color(0xFF111111),
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                            ) {
+                                Icon(Icons.Default.Shield, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Pay with Zcash (ZEC)", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "Lightning settles in seconds; Zcash requires 1 block confirmation (~1 min).",
+                                color = TextSecondary,
+                                fontSize = 11.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         }
                     }
                 }
@@ -467,80 +538,210 @@ private fun ActiveQrPaymentCard(
         ) {
             when (payment.status) {
                 "awaiting_lightning" -> {
-                    Icon(Icons.Default.Bolt, contentDescription = null, tint = AccentOrange, modifier = Modifier.size(44.dp))
-                    Spacer(Modifier.height(8.dp))
-                    Text("Pay Lightning Invoice", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "${formatSats(payment.amountSats)} → ${payment.merchantName} (${formatPyg(payment.pygAmount)})",
-                        color = TextSecondary,
-                        textAlign = TextAlign.Center,
-                        fontSize = 14.sp,
-                    )
+                    if (payment.isZcash) {
+                        Icon(Icons.Default.Shield, contentDescription = null, tint = ZcashGold, modifier = Modifier.size(44.dp))
+                        Spacer(Modifier.height(8.dp))
+                        Text("Pay Zcash (ZEC) Invoice", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = ZcashGold)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "Send ${payment.amountZec ?: ""} ZEC → ${payment.merchantName} (${formatPyg(payment.pygAmount)})",
+                            color = TextSecondary,
+                            textAlign = TextAlign.Center,
+                            fontSize = 14.sp,
+                        )
 
-                    if (payment.bolt11.isNotBlank()) {
-                        Spacer(Modifier.height(14.dp))
-                        val qrBmp = remember(payment.bolt11) {
-                            QrCodec.encodeQrBitmap("lightning:${payment.bolt11.uppercase()}", 560)
+                        if (payment.zcashTxSeen) {
+                            Spacer(Modifier.height(12.dp))
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = Color(0x262ECC71)),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp).fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center,
+                                ) {
+                                    CircularProgressIndicator(
+                                        color = SuccessGreen,
+                                        strokeWidth = 2.5.dp,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(
+                                        "Zcash tx detected! Waiting for 1 block confirmation (~1 min)…",
+                                        color = SuccessGreen,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
                         }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color.White)
-                                .padding(10.dp),
-                        ) {
-                            Image(
-                                bitmap = qrBmp.asImageBitmap(),
-                                contentDescription = "Lightning BOLT11 QR",
-                                modifier = Modifier.size(220.dp),
+
+                        if (payment.zcashPaymentUri.isNotBlank()) {
+                            Spacer(Modifier.height(14.dp))
+                            val qrBmp = remember(payment.zcashPaymentUri) {
+                                QrCodec.encodeQrBitmap(payment.zcashPaymentUri, 560)
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color.White)
+                                    .padding(10.dp),
+                            ) {
+                                Image(
+                                    bitmap = qrBmp.asImageBitmap(),
+                                    contentDescription = "Zcash Shielded Payment QR",
+                                    modifier = Modifier.size(220.dp),
+                                )
+                            }
+                            Spacer(Modifier.height(16.dp))
+                            Button(
+                                onClick = {
+                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(payment.zcashPaymentUri))
+                                    try {
+                                        context.startActivity(intent)
+                                    } catch (_: Exception) {
+                                        Toast.makeText(
+                                            context,
+                                            "No Zcash wallet app found — copy the address and amount below.",
+                                            Toast.LENGTH_LONG,
+                                        ).show()
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = ZcashGold,
+                                    contentColor = Color(0xFF111111),
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth().height(50.dp),
+                            ) {
+                                Icon(Icons.Default.Shield, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Open Zcash Wallet", fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        cm.setPrimaryClip(ClipData.newPlainText("Zcash Address", payment.zcashAddress))
+                                        Toast.makeText(context, "ZEC address copied", Toast.LENGTH_SHORT).show()
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Copy Address", fontSize = 13.sp)
+                                }
+                                if (!payment.amountZec.isNullOrBlank()) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                            cm.setPrimaryClip(ClipData.newPlainText("ZEC Amount", payment.amountZec))
+                                            Toast.makeText(context, "ZEC amount copied", Toast.LENGTH_SHORT).show()
+                                        },
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Copy Amount", fontSize = 13.sp)
+                                    }
+                                }
+                            }
+                            if (payment.zcashAddress.isNotBlank()) {
+                                Spacer(Modifier.height(10.dp))
+                                Text(
+                                    payment.zcashAddress.take(36) + "…",
+                                    fontFamily = FontFamily.Monospace,
+                                    color = TextSecondary,
+                                    fontSize = 11.sp,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text("Checking Zcash settlement every 2s (1 block, ~1 min)…", color = TextSecondary, fontSize = 12.sp)
+                    } else {
+                        Icon(Icons.Default.Bolt, contentDescription = null, tint = AccentOrange, modifier = Modifier.size(44.dp))
+                        Spacer(Modifier.height(8.dp))
+                        Text("Pay Lightning Invoice", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "${formatSats(payment.amountSats)} → ${payment.merchantName} (${formatPyg(payment.pygAmount)})",
+                            color = TextSecondary,
+                            textAlign = TextAlign.Center,
+                            fontSize = 14.sp,
+                        )
+
+                        if (payment.bolt11.isNotBlank()) {
+                            Spacer(Modifier.height(14.dp))
+                            val qrBmp = remember(payment.bolt11) {
+                                QrCodec.encodeQrBitmap("lightning:${payment.bolt11.uppercase()}", 560)
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color.White)
+                                    .padding(10.dp),
+                            ) {
+                                Image(
+                                    bitmap = qrBmp.asImageBitmap(),
+                                    contentDescription = "Lightning BOLT11 QR",
+                                    modifier = Modifier.size(220.dp),
+                                )
+                            }
+                            Spacer(Modifier.height(16.dp))
+                            Button(
+                                onClick = {
+                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("lightning:${payment.bolt11}"))
+                                    try {
+                                        context.startActivity(intent)
+                                    } catch (_: Exception) {
+                                        Toast.makeText(
+                                            context,
+                                            "No Lightning wallet app found — copy the invoice below.",
+                                            Toast.LENGTH_LONG,
+                                        ).show()
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = AccentOrange),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth().height(50.dp),
+                            ) {
+                                Icon(Icons.Default.Bolt, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Open Lightning Wallet", fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    cm.setPrimaryClip(ClipData.newPlainText("Lightning Invoice", payment.bolt11))
+                                    Toast.makeText(context, "BOLT11 invoice copied", Toast.LENGTH_SHORT).show()
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Copy BOLT11 Invoice")
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                payment.bolt11.take(42) + "…",
+                                fontFamily = FontFamily.Monospace,
+                                color = TextSecondary,
+                                fontSize = 11.sp,
                             )
                         }
-                        Spacer(Modifier.height(16.dp))
-                        Button(
-                            onClick = {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("lightning:${payment.bolt11}"))
-                                try {
-                                    context.startActivity(intent)
-                                } catch (_: Exception) {
-                                    Toast.makeText(
-                                        context,
-                                        "No Lightning wallet app found — copy the invoice below.",
-                                        Toast.LENGTH_LONG,
-                                    ).show()
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = AccentOrange),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth().height(50.dp),
-                        ) {
-                            Icon(Icons.Default.Bolt, contentDescription = null)
-                            Spacer(Modifier.width(6.dp))
-                            Text("Open Lightning Wallet", fontWeight = FontWeight.Bold)
-                        }
                         Spacer(Modifier.height(10.dp))
-                        OutlinedButton(
-                            onClick = {
-                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                cm.setPrimaryClip(ClipData.newPlainText("Lightning Invoice", payment.bolt11))
-                                Toast.makeText(context, "BOLT11 invoice copied", Toast.LENGTH_SHORT).show()
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Copy BOLT11 Invoice")
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            payment.bolt11.take(42) + "…",
-                            fontFamily = FontFamily.Monospace,
-                            color = TextSecondary,
-                            fontSize = 11.sp,
-                        )
+                        Text("Checking Lightning settlement every 2s…", color = TextSecondary, fontSize = 12.sp)
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Text("Checking Lightning settlement every 2s…", color = TextSecondary, fontSize = 12.sp)
                     val qInfo = payment.queue
                     if (qInfo != null && qInfo.aheadCount > 0) {
                         Spacer(Modifier.height(10.dp))
@@ -550,7 +751,7 @@ private fun ActiveQrPaymentCard(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(
-                                "Sequential queue active: ${qInfo.aheadCount} payment(s) ahead (${qInfo.etaDisplay} est. after Lightning confirmation)",
+                                "Sequential queue active: ${qInfo.aheadCount} payment(s) ahead (${qInfo.etaDisplay} est. after payment confirmation)",
                                 color = WarningYellow,
                                 fontSize = 12.sp,
                                 textAlign = TextAlign.Center,
@@ -569,8 +770,9 @@ private fun ActiveQrPaymentCard(
 
                     CircularProgressIndicator(color = AccentOrange, modifier = Modifier.size(44.dp))
                     Spacer(Modifier.height(12.dp))
+                    val methodTitle = if (payment.isZcash) "Zcash Confirmed" else "Lightning Confirmed"
                     Text(
-                        if (isQueuedBehind) "Lightning Confirmed — In Queue" else "Lightning Confirmed!",
+                        if (isQueuedBehind) "$methodTitle — In Queue" else "$methodTitle!",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = AccentOrange,
@@ -689,9 +891,14 @@ private fun ActiveQrPaymentCard(
             HorizontalDivider(color = SurfaceVariantDark)
             Spacer(Modifier.height(10.dp))
             QuoteRow("Payment ID", "#${payment.id}")
+            QuoteRow("Method", payment.paymentMethodLabel)
             QuoteRow("Merchant", payment.merchantName)
             QuoteRow("PYG Amount", formatPyg(payment.pygAmount))
-            QuoteRow("Lightning", "${formatSats(payment.amountSats)} (${payment.totalEur} EUR)")
+            if (payment.isZcash && !payment.amountZec.isNullOrBlank()) {
+                QuoteRow("Zcash", "${payment.amountZec} ZEC (${payment.totalEur} EUR)")
+            } else {
+                QuoteRow("Lightning", "${formatSats(payment.amountSats)} (${payment.totalEur} EUR)")
+            }
             QuoteRow("Service Fee", "${payment.commissionPct}% (${payment.commissionEur} EUR)")
 
             Spacer(Modifier.height(18.dp))

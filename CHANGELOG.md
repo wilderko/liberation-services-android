@@ -2,6 +2,11 @@
 
 All notable changes to the Liberation.Services Android app are documented here.
 
+## [1.3.0] - 2026-12-21
+
+### Added
+- Native **Zcash (ZEC)** support for paying Paraguayan QR codes alongside Bitcoin Lightning (3.90% fee): live ZEC/EUR quote, shielded Unified Address (`u1...`) QR code, 1-tap **Open Zcash Wallet** (`zcash:` URI), copy ZEC address/amount buttons, and instant mempool transaction detection notice while waiting for 1-block confirmation.
+
 ## [1.2.0] - 2026-12-21
 
 ### Added

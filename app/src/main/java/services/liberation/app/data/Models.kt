@@ -29,6 +29,7 @@ data class BrowserAuthCallback(
 
 data class QrPayConfig(
     val enabled: Boolean,
+    val zcashEnabled: Boolean = false,
     val commissionPct: String,
     val minPyg: Long,
     val maxPyg: Long,
@@ -62,6 +63,9 @@ data class QrQuote(
     val totalEur: String,
     val btcEurRate: String,
     val amountSats: Long,
+    val zcashEnabled: Boolean = false,
+    val zecEurRate: String? = null,
+    val amountZec: String? = null,
 )
 
 data class QrParseResponse(
@@ -93,6 +97,8 @@ data class QrQueueInfo(
 
 data class QrPaymentDto(
     val id: Int,
+    val paymentMethod: String = "lightning",
+    val paymentMethodLabel: String = "Bitcoin Lightning",
     val status: String,
     val statusLabel: String,
     val isTerminal: Boolean,
@@ -110,13 +116,22 @@ data class QrPaymentDto(
     val amountSats: Long,
     val bolt11: String,
     val paymentHash: String,
+    val amountZec: String? = null,
+    val zecEurRate: String? = null,
+    val btcpayInvoiceId: String = "",
+    val zcashAddress: String = "",
+    val zcashPaymentUri: String = "",
+    val zcashCheckoutUrl: String = "",
+    val zcashTxSeen: Boolean = false,
     val invoiceExpiresAt: String?,
     val paidAt: String?,
     val bankReceipt: BankReceipt?,
     val errorMessage: String,
     val queue: QrQueueInfo? = null,
     val createdAt: String,
-)
+) {
+    val isZcash: Boolean get() = paymentMethod == "zcash"
+}
 
 data class ServiceItem(
     val id: Int,

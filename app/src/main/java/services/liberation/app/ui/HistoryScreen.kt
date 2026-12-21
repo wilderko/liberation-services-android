@@ -137,7 +137,12 @@ fun HistoryScreen(
                                         Text(qp.statusLabel, color = statusColor(qp.status), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                     }
                                     Spacer(Modifier.height(4.dp))
-                                    Text("Gs. ${qp.pygAmount} • ${qp.amountSats} sats (${qp.totalEur} EUR)", color = TextSecondary, fontSize = 13.sp)
+                                    val cryptoLabel = if (qp.isZcash && !qp.amountZec.isNullOrBlank()) {
+                                        "${qp.amountZec} ZEC"
+                                    } else {
+                                        "${qp.amountSats} sats"
+                                    }
+                                    Text("Gs. ${qp.pygAmount} • $cryptoLabel (${qp.totalEur} EUR)", color = TextSecondary, fontSize = 13.sp)
                                 }
                             }
                         }

@@ -81,5 +81,39 @@ class ApiQueueParsingTest {
         )
         val dto = ApiClient.parseQrPayment(raw)
         assertNull(dto.queue)
+        assertEquals("lightning", dto.paymentMethod)
+    }
+
+    @Test
+    fun parsesZcashShieldedPaymentJson() {
+        val raw = JSONObject(
+            """
+            {
+              "id": 9,
+              "payment_method": "zcash",
+              "payment_method_label": "Zcash (ZEC)",
+              "status": "awaiting_lightning",
+              "status_label": "Awaiting payment",
+              "is_terminal": false,
+              "merchant_name": "CAFE ASUNCION",
+              "pyg_amount": 35000,
+              "total_eur": "4.55",
+              "amount_sats": 0,
+              "amount_zec": "0.00755000",
+              "zec_eur_rate": "602.65000",
+              "btcpay_invoice_id": "BTCPAY999",
+              "zcash_address": "u1shieldedtestaddress",
+              "zcash_payment_uri": "zcash:u1shieldedtestaddress?amount=0.00755000",
+              "zcash_tx_seen": true,
+              "created_at": "2026-12-21T12:00:00Z"
+            }
+            """.trimIndent(),
+        )
+        val dto = ApiClient.parseQrPayment(raw)
+        assertEquals(true, dto.isZcash)
+        assertEquals("0.00755000", dto.amountZec)
+        assertEquals("u1shieldedtestaddress", dto.zcashAddress)
+        assertEquals("zcash:u1shieldedtestaddress?amount=0.00755000", dto.zcashPaymentUri)
+        assertEquals(true, dto.zcashTxSeen)
     }
 }

@@ -1,16 +1,16 @@
 repository: https://github.com/wilderko/liberation-services-android
 website: https://liberation.services
 name: Liberation.Services
-summary: Pay Paraguayan QR codes with Bitcoin Lightning (3.90% fee) & manage Liberation.Services
+summary: Pay Paraguayan QR codes with Bitcoin Lightning or Zcash (3.90% fee) & manage Liberation.Services
 description: |
   Official open-source Android client for Liberation.Services.
 
-  Scan any Paraguayan payment QR code (Bancard / Infonet, SIPAP, Bepsa / Dinelco, and Paraguayan bank QRs) and pay it directly in Guaraníes (PYG) using Bitcoin Lightning (3.90% service fee).
+  Scan any Paraguayan payment QR code (Bancard / Infonet, SIPAP, Bepsa / Dinelco, and Paraguayan bank QRs) and pay it directly in Guaraníes (PYG) using Bitcoin Lightning or shielded Zcash (ZEC) (3.90% service fee).
 
   Highlights:
   - Live CameraX + ZXing QR scanner with flashlight toggle, Gallery QR image import, and EMVCo paste
   - Supports both dynamic merchant POS QR codes (fixed amount) and static QR codes (enter PYG amount)
-  - Instant BOLT11 Lightning invoice QR, 1-tap Open in Lightning Wallet (lightning: URI), live 2-second status polling, and bank payment receipt
+  - Pay with Bitcoin Lightning (BOLT11 QR + 1-tap wallet launch) or shielded Zcash (Unified Address QR + 1-tap zcash: URI), live sequential queue ETA & progress bar, and bank payment receipt
   - Activity & Receipts view for QR payments, service orders, Personal Paraguay mobile bills, and SET/DNIT tax payments
   - Services catalog for international banking, residencies, and Paraguay utilities
   - Privacy-first & GrapheneOS ready: zero Google Play Services, zero trackers, zero ads, HTTPS-only, native Passkey (WebAuthn) + TOTP 2FA support, and Android Keystore AES-256-GCM encrypted token storage
@@ -19,6 +19,7 @@ license: MIT
 tags:
   - bitcoin
   - lightning
+  - zcash
   - paraguay
   - payments
   - qr
