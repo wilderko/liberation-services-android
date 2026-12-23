@@ -2,6 +2,12 @@
 
 All notable changes to the Liberation.Services Android app are documented here.
 
+## [1.4.0] - 2026-12-23
+
+### Improved
+- **Faster QR settlement feedback:** immediately refreshes payment status on returning from your Lightning or Zcash wallet (`ON_RESUME`) and polls every 1s during active bank settlement (~8–12s with backend pre-warming).
+- **Much more reliable QR gallery & camera scanning (`QrCodec`, `QrCameraScanner`):** multi-pass ARGB decoder with quiet-zone padding, high-contrast `min(R,G,B)` monochrome projection for colored Paraguayan bank/wallet QRs (blue, green, orange, red), `GlobalHistogramBinarizer` + inverted fallback, banner/screenshot region crops, and accurate camera YUV `rowStride` cropping.
+
 ## [1.3.0] - 2026-12-21
 
 ### Added

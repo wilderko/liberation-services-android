@@ -51,8 +51,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -70,6 +72,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import services.liberation.app.data.ApiClient
@@ -104,6 +109,7 @@ fun QrPayScreen(
     onAuthExpired: () -> Unit,
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
 
     var showScanner by remember { mutableStateOf(false) }
@@ -111,8 +117,20 @@ fun QrPayScreen(
     var staticAmountInput by remember { mutableStateOf("") }
     var parseResult by remember { mutableStateOf<QrParseResponse?>(null) }
     var activePayment by remember(initialPayment?.id) { mutableStateOf(initialPayment) }
+    var resumeTick by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+
+    // Immediately re-check settlement when returning from the Lightning/Zcash wallet app.
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                resumeTick++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     fun handleError(exc: Exception) {
         if (exc is ApiException && exc.statusCode == 401) {
@@ -174,12 +192,24 @@ fun QrPayScreen(
         }
     }
 
-    // Live 2-second status polling while a payment is non-terminal
-    LaunchedEffect(activePayment?.id, activePayment?.isTerminal) {
+    // Adaptive live status polling: immediate check on app resume, 1s during active
+    // bank settlement (~8-12s), 1.5s while awaiting Lightning, 2s while awaiting Zcash.
+    LaunchedEffect(activePayment?.id, activePayment?.isTerminal, resumeTick) {
         val current = activePayment ?: return@LaunchedEffect
         if (current.isTerminal) return@LaunchedEffect
+        var firstTick = resumeTick > 0
         while (true) {
-            delay(2000)
+            if (!firstTick) {
+                val st = activePayment?.status ?: current.status
+                val isZec = activePayment?.isZcash ?: current.isZcash
+                val intervalMs = when {
+                    st == "lightning_confirmed" || st == "paying_qr" -> 1000L
+                    !isZec -> 1500L
+                    else -> 2000L
+                }
+                delay(intervalMs)
+            }
+            firstTick = false
             try {
                 val refreshed = api.getQrPayment(token, current.id)
                 activePayment = refreshed
@@ -496,7 +526,7 @@ fun QrPayScreen(
                             }
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                "Lightning settles in seconds; Zcash requires 1 block confirmation (~1 min).",
+                                "Lightning settles in ~10s; Zcash requires 1 block confirmation (~1 min).",
                                 color = TextSecondary,
                                 fontSize = 11.sp,
                                 textAlign = TextAlign.Center,
@@ -740,7 +770,7 @@ private fun ActiveQrPaymentCard(
                             )
                         }
                         Spacer(Modifier.height(10.dp))
-                        Text("Checking Lightning settlement every 2s…", color = TextSecondary, fontSize = 12.sp)
+                        Text("Checking Lightning settlement automatically…", color = TextSecondary, fontSize = 12.sp)
                     }
                     val qInfo = payment.queue
                     if (qInfo != null && qInfo.aheadCount > 0) {

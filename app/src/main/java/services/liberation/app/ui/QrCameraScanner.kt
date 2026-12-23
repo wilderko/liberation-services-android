@@ -87,7 +87,13 @@ fun QrCameraScanner(
                                     val buffer = plane.buffer
                                     val bytes = ByteArray(buffer.remaining())
                                     buffer.get(bytes)
-                                    val decoded = QrCodec.decodeFromYuv(bytes, image.width, image.height)
+                                    val decoded = QrCodec.decodeFromYuv(
+                                        bytes,
+                                        rowStride = plane.rowStride,
+                                        height = image.height,
+                                        cropWidth = image.width,
+                                        cropHeight = image.height,
+                                    )
                                     if (!decoded.isNullOrBlank() && delivered.compareAndSet(false, true)) {
                                         ContextCompat.getMainExecutor(ctx).execute {
                                             onQrDetected(decoded.trim())
